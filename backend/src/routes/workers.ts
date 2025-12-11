@@ -5,11 +5,22 @@ const MOCK_SERVER_URL = process.env.MOCK_SERVER_URL || 'http://localhost:8080';
 
 const router = Router();
 
-router.get('/', async (_req, res) => {
+router.get('/', async (req, res) => {
   try {
-    const response = await fetch(`${MOCK_SERVER_URL}/v1/workers`);
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json'
+    };
+    
+    // Forward Authorization header if present
+    if (req.headers.authorization) {
+      headers['Authorization'] = req.headers.authorization;
+    }
+    
+    const response = await fetch(`${MOCK_SERVER_URL}/v1/workers`, {
+      headers
+    });
     const data = await response.json();
-    res.json(data);
+    res.status(response.status).json(data);
   } catch (error) {
     console.error('[workers] list error', error);
     res.status(500).json({ error: 'Failed to load workers' });
