@@ -1,17 +1,20 @@
-import { useState } from 'react';
 import { Layout } from './components/Layout';
 import { WorkerList } from './components/WorkerList';
 import { WorkerChat } from './components/WorkerChat';
-import { useApi } from './hooks/useApi';
-import { BootState } from './types';
+import { useBootSequence } from './hooks/useBootSequence';
 
-function LockedState() {
+function LockedState({ step, error }: { step: string; error: string | null }) {
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 shadow-xl">
       <h2 className="text-xl font-semibold text-white">System Locked</h2>
       <p className="mt-2 text-sm text-slate-300">
-        Complete the boot sequence to unlock the worker dashboard. Start in{' '}
-        <code className="rounded bg-slate-800 px-2 py-1 text-xs text-amber-300">src/lib/boot.ts</code>.
+        {error ? (
+          <span className="text-rose-400">Error: {error}</span>
+        ) : (
+          <>
+            Completing boot sequence... Current step: <span className="font-semibold text-amber-300">{step}</span>
+          </>
+        )}
       </p>
     </div>
   );
@@ -31,12 +34,7 @@ function UnlockedState() {
 }
 
 function App() {
-  const [bootState] = useState<BootState>({
-    step: 'handshake'
-  });
-  useApi(); // placeholder usage to show hook is wired
-
-  const isUnlocked = bootState.step === 'complete';
+  const { step, error, isComplete } = useBootSequence();
 
   return (
     <Layout>
@@ -47,15 +45,14 @@ function App() {
           <p className="text-sm text-slate-400">Build the dashboard, complete the boot, fix the bugs.</p>
         </div>
         <div className="rounded-full border border-slate-800 bg-slate-900 px-4 py-2 text-sm text-slate-200">
-          Boot status: <span className="font-semibold text-amber-300">{bootState.step}</span>
+          Boot status: <span className="font-semibold text-amber-300">{step}</span>
+          {error && <span className="ml-2 text-rose-400">⚠️</span>}
         </div>
       </header>
 
-      {isUnlocked ? <UnlockedState /> : <LockedState />}
+      {isComplete ? <UnlockedState /> : <LockedState step={step} error={error} />}
     </Layout>
   );
 }
 
 export default App;
-
-
