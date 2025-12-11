@@ -1,39 +1,62 @@
 import { WorkerCard } from './WorkerCard';
-import { Worker } from '../types';
+import { useWorkers } from '../hooks/useWorkers';
+import { useBootSequence } from '../hooks/useBootSequence';
 
-const placeholderWorkers: Worker[] = [
-  {
-    id: 'a1b2c3d4-0000-0000-0000-000000000001',
-    name: 'Agent Alpha',
-    status: 'idle',
-    tokenBudget: 10000,
-    lastActive: new Date().toISOString()
-  },
-  {
-    id: 'a1b2c3d4-0000-0000-0000-000000000002',
-    name: 'Agent Beta',
-    status: 'busy',
-    tokenBudget: 8500,
-    lastActive: new Date().toISOString()
-  }
-];
-
-export function WorkerList() {
+function LoadingSkeleton() {
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-white">Workers</h2>
-        <span className="rounded-full bg-slate-800 px-3 py-1 text-xs text-slate-300">
-          build me in Tier 1
-        </span>
-      </div>
-      <div className="space-y-2">
-        {placeholderWorkers.map((worker) => (
-          <WorkerCard key={worker.id} worker={worker} />
-        ))}
-      </div>
+    <div className="space-y-2">
+      {[1, 2].map((i) => (
+        <div key={i} className="rounded-lg border border-slate-800 bg-slate-900/60 px-4 py-3 shadow-sm animate-pulse">
+          <div className="flex items-center justify-between">
+            <div className="flex-1">
+              <div className="h-3 w-16 bg-slate-700 rounded mb-2" />
+              <div className="h-5 w-32 bg-slate-700 rounded" />
+            </div>
+            <div className="h-2 w-2 rounded-full bg-slate-700" />
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="rounded border border-slate-800 px-3 py-2">
+              <div className="h-3 w-12 bg-slate-700 rounded mb-1" />
+              <div className="h-4 w-16 bg-slate-700 rounded" />
+            </div>
+            <div className="rounded border border-slate-800 px-3 py-2">
+              <div className="h-3 w-20 bg-slate-700 rounded mb-1" />
+              <div className="h-4 w-20 bg-slate-700 rounded" />
+            </div>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
 
+export function WorkerList() {
+  const { sessionKey, isComplete } = useBootSequence();
+  // Only fetch workers when boot is complete and we have a sessionKey
+  const { workers, loading, error } = useWorkers(isComplete && sessionKey ? sessionKey : null);
 
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold text-white">Workers</h2>
+      </div>
+      {loading && <LoadingSkeleton />}
+      {error && (
+        <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-4 py-3">
+          <p className="text-sm text-rose-400">Error: {error}</p>
+        </div>
+      )}
+      {!loading && !error && (
+        <div className="space-y-2">
+          {!Array.isArray(workers) || workers.length === 0 ? (
+            <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-4 py-3">
+              <p className="text-sm text-slate-400">No workers available</p>
+            </div>
+          ) : (
+            workers.map((worker) => <WorkerCard key={worker.id} worker={worker} />)
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
