@@ -1,6 +1,8 @@
+import { useMemo } from 'react';
 import { WorkerCard } from './WorkerCard';
 import { useWorkers } from '../hooks/useWorkers';
 import { useBootSequence } from '../hooks/useBootSequence';
+import { useWorkerSocket } from '../legacy/useWorkerSocket';
 
 function LoadingSkeleton() {
   return (
@@ -31,10 +33,35 @@ function LoadingSkeleton() {
 }
 
 export function WorkerList() {
-  const { sessionKey, isComplete } = useBootSequence();
+  const { sessionKey, isComplete, ws } = useBootSequence();
   // Only fetch workers when boot is complete and we have a sessionKey
-  const { workers, loading, error } = useWorkers(isComplete && sessionKey ? sessionKey : null);
+  const { workers: httpWorkers, loading, error } = useWorkers(isComplete && sessionKey ? sessionKey : null);
+  // Get real-time updates from WebSocket
+  const { workers: wsWorkers } = useWorkerSocket(ws);
 
+  // Merge HTTP workers (initial load) with WebSocket updates
+  const workers = useMemo(() => {
+    if (!httpWorkers || httpWorkers.length === 0) {
+      return wsWorkers;
+    }
+
+    // Start with HTTP workers as base
+    const merged = [...httpWorkers];
+
+    // Apply WebSocket updates
+    wsWorkers.forEach((wsWorker) => {
+      const existingIndex = merged.findIndex((w) => w.id === wsWorker.id);
+      if (existingIndex >= 0) {
+        // Update existing worker
+        merged[existingIndex] = { ...merged[existingIndex], ...wsWorker };
+      } else {
+        // Add new worker from WebSocket
+        merged.push(wsWorker);
+      }
+    });
+
+    return merged;
+  }, [httpWorkers, wsWorkers]);
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">

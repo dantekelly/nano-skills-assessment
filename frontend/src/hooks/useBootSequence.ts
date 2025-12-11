@@ -20,6 +20,7 @@ interface BootData {
 export function useBootSequence() {
   const [state, setState] = useState<BootState>({ step: 'handshake', error: null });
   const [sessionKey, setSessionKey] = useState<string | null>(null);
+  const [ws, setWs] = useState<WebSocket | null>(null);
   const dataRef = useRef<BootData>({
     sessionKey: null,
     tenantId: null,
@@ -52,10 +53,6 @@ export function useBootSequence() {
         if (!isBootCompleteRef.current) {
           updateStep('websocket', 'WebSocket connection closed');
         }
-      };
-
-      ws.onmessage = (event) => {
-        console.log('[WebSocket] Message:', event.data);
       };
     },
     [updateStep]
@@ -98,6 +95,7 @@ export function useBootSequence() {
           return;
         }
         dataRef.current.ws = ws;
+        setWs(ws);
         setupWebSocket(ws);
       } catch (error) {
         console.error('[Boot] Error:', error);
@@ -124,6 +122,7 @@ export function useBootSequence() {
     step: state.step,
     error: state.error,
     isComplete: state.step === 'complete',
-    sessionKey
+    sessionKey,
+    ws
   };
 }
