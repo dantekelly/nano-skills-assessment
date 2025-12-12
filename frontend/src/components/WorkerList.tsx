@@ -3,6 +3,7 @@ import { WorkerCard } from './WorkerCard';
 import { useWorkers } from '../hooks/useWorkers';
 import { useBootSequence } from '../hooks/useBootSequence';
 import { useWorkerSocket } from '../legacy/useWorkerSocket';
+import { Worker } from '../types';
 
 function LoadingSkeleton() {
   return (
@@ -32,7 +33,12 @@ function LoadingSkeleton() {
   );
 }
 
-export function WorkerList() {
+interface WorkerListProps {
+  selectedWorker: Worker | null;
+  onSelectWorker: (worker: Worker) => void;
+}
+
+export function WorkerList({ selectedWorker, onSelectWorker }: WorkerListProps) {
   const { sessionKey, isComplete, ws } = useBootSequence();
   // Only fetch workers when boot is complete and we have a sessionKey
   const { workers: httpWorkers, loading, error } = useWorkers(isComplete && sessionKey ? sessionKey : null);
@@ -80,7 +86,18 @@ export function WorkerList() {
               <p className="text-sm text-slate-400">No workers available</p>
             </div>
           ) : (
-            workers.map((worker) => <WorkerCard key={worker.id} worker={worker} />)
+            workers.map((worker) => (
+              <WorkerCard
+                key={worker.id}
+                worker={worker}
+                isSelected={selectedWorker?.id === worker.id}
+                onClick={(w) => {
+                  if (w.status !== 'offline') {
+                    onSelectWorker(w);
+                  }
+                }}
+              />
+            ))
           )}
         </div>
       )}

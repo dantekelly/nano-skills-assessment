@@ -14,6 +14,11 @@ export interface ChatMessage {
   content: string;
   timestamp: number;
   tokenCount?: number;
+  usage?: {
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+  };
 }
 
 export interface StreamToken {
