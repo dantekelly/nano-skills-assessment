@@ -1,0 +1,8 @@
+.eslintrc.cjs
+*.config.js
+*.config.cjs
+*.config.mjs
+dist
+build
+node_modules
+

@@ -5,18 +5,23 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
  * Candidates can replace this with their favorite data layer.
  */
 export function useApi() {
-  async function get<T>(path: string): Promise<T> {
-    const res = await fetch(`${API_URL}${path}`);
+  async function get<T>(path: string, headers?: Record<string, string>): Promise<T> {
+    const res = await fetch(`${API_URL}${path}`, {
+      headers
+    });
     if (!res.ok) {
       throw new Error(`Request failed: ${res.status}`);
     }
     return res.json() as Promise<T>;
   }
 
-  async function post<T>(path: string, body?: Record<string, unknown>): Promise<T> {
+  async function post<T>(path: string, body?: Record<string, unknown>, headers?: Record<string, string>): Promise<T> {
     const res = await fetch(`${API_URL}${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...headers
+      },
       body: JSON.stringify(body ?? {})
     });
     if (!res.ok) {
@@ -27,5 +32,3 @@ export function useApi() {
 
   return { get, post, API_URL };
 }
-
-
