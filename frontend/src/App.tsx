@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Layout } from './components/Layout';
 import { WorkerList } from './components/WorkerList';
 import { WorkerChat } from './components/WorkerChat';
 import { useBootSequence } from './hooks/useBootSequence';
+import { Worker } from './types';
 
 function LockedState({ step, error }: { step: string; error: string | null }) {
   return (
@@ -21,13 +23,15 @@ function LockedState({ step, error }: { step: string; error: string | null }) {
 }
 
 function UnlockedState() {
+  const [selectedWorker, setSelectedWorker] = useState<Worker | null>(null);
+
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <section className="lg:col-span-1">
-        <WorkerList />
+        <WorkerList selectedWorker={selectedWorker} onSelectWorker={setSelectedWorker} />
       </section>
       <section className="lg:col-span-2">
-        <WorkerChat />
+        <WorkerChat selectedWorker={selectedWorker} />
       </section>
     </div>
   );

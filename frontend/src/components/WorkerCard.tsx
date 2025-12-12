@@ -3,6 +3,8 @@ import { Worker } from '../types';
 
 interface WorkerCardProps {
   worker: Worker;
+  onClick?: (worker: Worker) => void;
+  isSelected?: boolean;
 }
 
 const statusColor: Record<Worker['status'], string> = {
@@ -12,9 +14,10 @@ const statusColor: Record<Worker['status'], string> = {
   error: 'bg-rose-500/70'
 };
 
-export function WorkerCard({ worker }: WorkerCardProps) {
+export function WorkerCard({ worker, onClick, isSelected = false }: WorkerCardProps) {
   const prevStatusRef = useRef<Worker['status'] | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
+  const isOffline = worker.status === 'offline';
 
   useEffect(() => {
     // Check if status changed
@@ -29,11 +32,22 @@ export function WorkerCard({ worker }: WorkerCardProps) {
     prevStatusRef.current = worker.status;
   }, [worker.status]);
 
+  const handleClick = () => {
+    if (!isOffline && onClick) {
+      onClick(worker);
+    }
+  };
+
   return (
     <article
+      onClick={handleClick}
       className={`rounded-lg border px-4 py-3 shadow-sm transition-all duration-300 ${
-        isUpdating ? 'border-amber-400/50 bg-slate-900/80 ring-2 ring-amber-400/20' : 'border-slate-800 bg-slate-900/60'
-      }`}
+        isUpdating
+          ? 'border-amber-400/50 bg-slate-900/80 ring-2 ring-amber-400/20'
+          : isSelected
+            ? 'border-emerald-500/70 bg-slate-900/80 ring-2 ring-emerald-500/30'
+            : 'border-slate-800 bg-slate-900/60'
+      } ${isOffline ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-slate-900/80'}`}
     >
       <div className="flex items-center justify-between">
         <div>
