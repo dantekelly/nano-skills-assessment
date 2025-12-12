@@ -48,10 +48,26 @@ router.post('/:id/deduct-tokens', async (req, res) => {
 
   try {
     const result = await workerService.deductTokens(req.params.id, amount);
-    res.json(result);
+    // Return format expected by frontend: { tokenBudget: number }
+    res.json({ tokenBudget: result.newBudget });
   } catch (error) {
     console.error('[workers] deduct error', error);
-    res.status(500).json({ error: 'Failed to deduct tokens' });
+    console.error('[workers] deduct error details:', {
+      workerId: req.params.id,
+      amount,
+      errorMessage: error instanceof Error ? error.message : String(error),
+      errorStack: error instanceof Error ? error.stack : undefined
+    });
+    if (error instanceof Error && error.message.includes('not found')) {
+      res.status(404).json({ error: error.message });
+    } else {
+      // Return more detailed error in development
+      const errorMessage = error instanceof Error ? error.message : 'Failed to deduct tokens';
+      res.status(500).json({ 
+        error: 'Failed to deduct tokens',
+        details: process.env.NODE_ENV !== 'production' ? errorMessage : undefined
+      });
+    }
   }
 });
 

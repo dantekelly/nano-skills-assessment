@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { WorkerOutput } from '../legacy/WorkerOutput';
 import { ChatMessage, Worker } from '../types';
-import { streamWorkerChat } from '../lib/worker';
+import { streamWorkerChat, deductTokens } from '../lib/worker';
 import { useBootSequence } from '../hooks/useBootSequence';
 import { useChatHistory } from '../hooks/useChatHistory';
 
@@ -69,6 +69,31 @@ export function WorkerChat({ selectedWorker }: WorkerChatProps) {
         );
       });
 
+      // Deduct tokens from worker budget
+      try {
+        await deductTokens(sessionKey, selectedWorker.id, result.usage.totalTokens);
+        // Note: Worker budget will be updated via WebSocket real-time updates
+      } catch (deductError) {
+        console.error('[WorkerChat] Failed to deduct tokens:', deductError);
+        // Don't fail the whole request if token deduction fails
+        // Add a warning to the message but don't block the user
+        const errorMsg = deductError instanceof Error ? deductError.message : 'Unknown error';
+        setMessages((prev) => {
+          const currentMessage = prev.find((m) => m.id === assistantMessageId);
+          if (currentMessage) {
+            const warningMessage: ChatMessage = {
+              ...currentMessage,
+              content: currentMessage.content + `\n\n⚠️ Warning: Token deduction failed (${errorMsg}). The response was received but tokens may not have been deducted.`
+            };
+            updateMessage(selectedWorker.id, assistantMessageId, warningMessage);
+            return prev.map((msg) =>
+              msg.id === assistantMessageId ? warningMessage : msg
+            );
+          }
+          return prev;
+        });
+      }
+
       // Finalize message with usage stats and update history
       setMessages((prev) => {
         const currentMessage = prev.find((m) => m.id === assistantMessageId);
@@ -77,7 +102,8 @@ export function WorkerChat({ selectedWorker }: WorkerChatProps) {
           role: 'assistant',
           content: currentMessage?.content || '',
           timestamp: currentMessage?.timestamp || Date.now(),
-          tokenCount: result.usage.totalTokens
+          tokenCount: result.usage.totalTokens,
+          usage: result.usage
         };
         // Update history with final message
         updateMessage(selectedWorker.id, assistantMessageId, finalizedMessage);
@@ -89,11 +115,30 @@ export function WorkerChat({ selectedWorker }: WorkerChatProps) {
       });
       setIsStreaming(false);
     } catch (error) {
-      // Handle errors - add error message to chat
+      // Handle errors gracefully - add error message to chat
+      let errorMessageText = 'Failed to get response';
+      
+      if (error instanceof Error) {
+        // Provide user-friendly error messages
+        if (error.message.includes('timeout') || error.message.includes('Timeout')) {
+          errorMessageText = 'Request timed out. Please try again.';
+        } else if (error.message.includes('rate limit') || error.message.includes('Rate limit')) {
+          errorMessageText = 'Rate limit exceeded. Please wait a moment and try again.';
+        } else if (error.message.includes('Insufficient tokens')) {
+          errorMessageText = 'Insufficient tokens in worker budget.';
+        } else if (error.message.includes('Authentication')) {
+          errorMessageText = 'Authentication failed. Please refresh the page.';
+        } else if (error.message.includes('malformed') || error.message.includes('JSON')) {
+          errorMessageText = 'Received malformed response. Please try again.';
+        } else {
+          errorMessageText = error.message;
+        }
+      }
+
       const errorMessage: ChatMessage = {
         id: assistantMessageId,
         role: 'assistant',
-        content: `Error: ${error instanceof Error ? error.message : 'Failed to get response'}`,
+        content: `❌ Error: ${errorMessageText}`,
         timestamp: Date.now()
       };
 
@@ -137,7 +182,16 @@ export function WorkerChat({ selectedWorker }: WorkerChatProps) {
           <article key={msg.id} className="space-y-1">
             <p className="text-xs uppercase tracking-[0.2em] text-slate-500">{msg.role}</p>
             <WorkerOutput content={msg.content} />
-            {msg.tokenCount && (
+            {msg.usage && (
+              <div className="mt-2 rounded-md bg-slate-800/50 px-2 py-1 text-xs text-slate-400">
+                <div className="flex gap-4">
+                  <span>Prompt: {msg.usage.promptTokens}</span>
+                  <span>Completion: {msg.usage.completionTokens}</span>
+                  <span className="font-semibold text-slate-300">Total: {msg.usage.totalTokens}</span>
+                </div>
+              </div>
+            )}
+            {msg.tokenCount && !msg.usage && (
               <p className="text-xs text-slate-500">Tokens: {msg.tokenCount}</p>
             )}
           </article>
